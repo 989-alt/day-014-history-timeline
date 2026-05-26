@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>역사 연표 인터랙티브</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary: #4F46E5;
+      --primary-hover: #4338CA;
+      --secondary: #0EA5E9;
+      --bg: #FFFFFF;
+      --surface: #F9FAFB;
+      --border: #E5E7EB;
+      --text: #111827;
+      --text-muted: #6B7280;
+      --radius: 12px;
+      --shadow-sm: 0 1px 4px rgba(0,0,0,0.08);
+      --shadow-md: 0 4px 16px rgba(0,0,0,0.14);
+      --era-prehistoric: #78716C;
+      --era-gojoseon: #16A34A;
+      --era-silla: #9333EA;
+      --era-goryeo: #DC2626;
+      --era-joseon: #2563EB;
+      --era-modern: #EA580C;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: 56px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 20px;
+    }
+
+    .header-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .header-title svg { width: 24px; height: 24px; color: var(--primary); }
+
+    .search-wrap {
+      flex: 1;
+      max-width: 360px;
+      position: relative;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    #search-input {
+      width: 100%;
+      padding: 7px 12px 7px 34px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+      background: var(--surface);
+      color: var(--text);
+      transition: border-color 200ms, box-shadow 200ms;
+    }
+
+    #search-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(79,70,229,0.15);
+      background: var(--bg);
+    }
+
+    .header-spacer { flex: 1; }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      transition: background 200ms, color 200ms;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover { background: var(--surface); color: var(--text); }
+    .icon-btn svg { width: 18px; height: 18px; }
+
+    /* Era Filter Bar */
+    .filter-bar {
+      position: sticky;
+      top: 56px;
+      z-index: 40;
+      height: 52px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 20px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .filter-bar::-webkit-scrollbar { display: none; }
+
+    .filter-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 200ms;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .filter-btn:hover { background: var(--surface); color: var(--text); }
+    .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .filter-btn .era-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+    /* Timeline Area */
+    .timeline-area {
+      padding: 32px 0 48px;
+      overflow: hidden;
+    }
+
+    .timeline-scroll {
+      overflow-x: auto;
+      padding: 16px 48px 24px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .timeline-scroll::-webkit-scrollbar { height: 6px; }
+    .timeline-scroll::-webkit-scrollbar-track { background: transparent; }
+    .timeline-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    #timeline {
+      display: flex;
+      align-items: flex-start;
+      gap: 0;
+      position: relative;
+      min-width: max-content;
+      padding-top: 32px;
+    }
+
+    /* Timeline track line */
+    .timeline-track {
+      position: absolute;
+      top: 44px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--border);
+      z-index: 0;
+    }
+
+    /* Event card wrapper */
+    .event-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 200px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1;
+      padding: 0 8px;
+    }
+
+    .event-wrap.hidden { display: none; }
+
+    /* Dot on timeline */
+    .event-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 3px solid var(--bg);
+      box-shadow: 0 0 0 2px currentColor;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+
+    /* Event card */
+    .event-card {
+      width: 184px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      cursor: pointer;
+      transition: box-shadow 200ms ease-out, transform 200ms ease-out;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .event-card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-3px);
+    }
+
+    .event-card:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .era-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 20px;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .event-year {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+
+    .event-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.4;
+      margin-bottom: 6px;
+    }
+
+    .event-summary {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Empty state */
+    .empty-state {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 60px 20px;
+      color: var(--text-muted);
+      font-size: 15px;
+      gap: 12px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .empty-state svg { width: 48px; height: 48px; opacity: 0.4; }
+
+    /* Modal Overlay */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal-box {
+      background: var(--bg);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+      animation: modalIn 150ms ease-out;
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 20px 20px 0;
+      gap: 12px;
+    }
+
+    .modal-close {
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: var(--surface);
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: background 200ms;
+    }
+
+    .modal-close:hover { background: var(--border); }
+    .modal-close svg { width: 16px; height: 16px; }
+
+    .modal-body { padding: 16px 20px 24px; }
+
+    .modal-year {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    [data-testid="modal-title"] {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--text);
+      line-height: 1.3;
+      margin-bottom: 12px;
+    }
+
+    .modal-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+
+    .modal-desc {
+      font-size: 15px;
+      color: var(--text);
+      line-height: 1.7;
+      margin-bottom: 16px;
+    }
+
+    .ai-section { margin-top: 12px; }
+
+    .ai-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      background: var(--secondary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 200ms;
+    }
+
+    .ai-btn:hover { background: #0284C7; }
+    .ai-btn:disabled { background: var(--border); color: var(--text-muted); cursor: not-allowed; }
+    .ai-btn svg { width: 16px; height: 16px; }
+
+    .ai-result-box {
+      margin-top: 12px;
+      padding: 14px 16px;
+      background: #EFF6FF;
+      border: 1px solid #BFDBFE;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: #1E40AF;
+      display: none;
+    }
+
+    .ai-result-box.show { display: block; }
+
+    .ai-loading {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 10px;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--secondary);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* API Key Modal */
+    .apikey-modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .apikey-modal-overlay.open { display: flex; }
+
+    .apikey-modal-box {
+      background: var(--bg);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 440px;
+      padding: 24px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+
+    .apikey-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .apikey-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      line-height: 1.6;
+    }
+
+    .apikey-input-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    #api-key-input {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: monospace;
+      outline: none;
+      color: var(--text);
+    }
+
+    #api-key-input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(79,70,229,0.15);
+    }
+
+    .apikey-save-btn {
+      padding: 9px 16px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 200ms;
+      white-space: nowrap;
+    }
+
+    .apikey-save-btn:hover { background: var(--primary-hover); }
+
+    .apikey-delete-btn {
+      padding: 7px 12px;
+      background: none;
+      color: #DC2626;
+      border: 1px solid #DC2626;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 200ms;
+    }
+
+    .apikey-delete-btn:hover { background: #FEF2F2; }
+
+    .apikey-close-btn {
+      padding: 7px 12px;
+      background: var(--surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .apikey-footer {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 4px;
+    }
+
+    .apikey-status {
+      font-size: 12px;
+      color: #16A34A;
+      margin-bottom: 4px;
+    }
+
+    /* No results */
+    #no-results {
+      display: none;
+      padding: 60px 48px;
+      color: var(--text-muted);
+      font-size: 15px;
+      text-align: center;
+    }
+
+    /* Responsive */
+    @media (max-width: 767px) {
+      .search-wrap { max-width: 180px; }
+
+      #timeline {
+        flex-direction: column;
+        align-items: stretch;
+        min-width: unset;
+        padding-top: 0;
+        gap: 12px;
+      }
+
+      .timeline-track { display: none; }
+
+      .event-wrap {
+        width: 100%;
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 0;
+      }
+
+      .event-dot {
+        margin-bottom: 0;
+        margin-top: 18px;
+        flex-shrink: 0;
+      }
+
+      .event-card { width: 100%; }
+
+      .timeline-scroll { padding: 16px 16px 24px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .event-card, .modal-box, .spinner { animation: none; transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="header-title">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" />
+    </svg>
+    역사 연표
+  </div>
+
+  <div class="search-wrap">
+    <span class="search-icon">
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+      </svg>
+    </span>
+    <input type="text" id="search-input" data-testid="search-input" placeholder="사건 검색..." autocomplete="off" />
+  </div>
+
+  <div class="header-spacer"></div>
+
+  <button class="icon-btn" data-testid="api-key-toggle" onclick="openApiKeyModal()" aria-label="Gemini API 키 설정">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
+      <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+    </svg>
+  </button>
+</header>
+
+<!-- Era Filter Bar -->
+<div class="filter-bar" role="toolbar" aria-label="시대 필터">
+  <button class="filter-btn active" data-testid="filter-all" data-era="all" onclick="filterByEra('all')">
+    전체
+  </button>
+  <button class="filter-btn" data-testid="filter-prehistoric" data-era="prehistoric" onclick="filterByEra('prehistoric')">
+    <span class="era-dot" style="background:var(--era-prehistoric)"></span>선사시대
+  </button>
+  <button class="filter-btn" data-testid="filter-gojoseon" data-era="gojoseon" onclick="filterByEra('gojoseon')">
+    <span class="era-dot" style="background:var(--era-gojoseon)"></span>고조선·삼국
+  </button>
+  <button class="filter-btn" data-testid="filter-silla" data-era="silla" onclick="filterByEra('silla')">
+    <span class="era-dot" style="background:var(--era-silla)"></span>통일신라·발해
+  </button>
+  <button class="filter-btn" data-testid="filter-goryeo" data-era="goryeo" onclick="filterByEra('goryeo')">
+    <span class="era-dot" style="background:var(--era-goryeo)"></span>고려
+  </button>
+  <button class="filter-btn" data-testid="filter-joseon" data-era="joseon" onclick="filterByEra('joseon')">
+    <span class="era-dot" style="background:var(--era-joseon)"></span>조선
+  </button>
+  <button class="filter-btn" data-testid="filter-modern" data-era="modern" onclick="filterByEra('modern')">
+    <span class="era-dot" style="background:var(--era-modern)"></span>근현대
+  </button>
+</div>
+
+<!-- Timeline Area -->
+<div class="timeline-area">
+  <div class="timeline-scroll">
+    <div id="timeline" data-testid="timeline">
+      <div class="timeline-track"></div>
+    </div>
+  </div>
+  <div id="no-results">검색 결과가 없습니다.</div>
+</div>
+
+<!-- Event Detail Modal -->
+<div class="modal-overlay" id="event-modal" data-testid="event-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-text">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div>
+        <span id="modal-era-badge" class="era-badge"></span>
+      </div>
+      <button class="modal-close" data-testid="modal-close" onclick="closeModal()" aria-label="닫기">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-year" id="modal-year"></p>
+      <h2 data-testid="modal-title" id="modal-title-text"></h2>
+      <div class="modal-divider"></div>
+      <p class="modal-desc" id="modal-desc"></p>
+      <div class="ai-section">
+        <button class="ai-btn" data-testid="ai-explain-btn" id="ai-btn" onclick="askAI()">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" />
+          </svg>
+          AI에게 물어보기
+        </button>
+        <div id="ai-loading" class="ai-loading" style="display:none">
+          <div class="spinner"></div> AI가 설명 중...
+        </div>
+        <div class="ai-result-box" data-testid="ai-result" id="ai-result"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- API Key Modal -->
+<div class="apikey-modal-overlay" id="api-key-modal" data-testid="api-key-modal" role="dialog" aria-modal="true">
+  <div class="apikey-modal-box">
+    <p class="apikey-title">Gemini API 키 설정</p>
+    <p class="apikey-desc">
+      AI 설명 기능을 사용하려면 Google Gemini API 키가 필요합니다.<br />
+      키는 이 기기에만 저장되며 외부로 전송되지 않습니다.
+    </p>
+    <div id="apikey-status" class="apikey-status" style="display:none">✓ API 키가 저장되어 있습니다</div>
+    <div class="apikey-input-row">
+      <input type="password" id="api-key-input" data-testid="api-key-input" placeholder="AIza..." />
+      <button class="apikey-save-btn" data-testid="api-key-save" onclick="saveApiKey()">저장</button>
+    </div>
+    <div class="apikey-footer">
+      <button class="apikey-delete-btn" onclick="deleteApiKey()">키 삭제</button>
+      <button class="apikey-close-btn" onclick="closeApiKeyModal()">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── History Events Data ──────────────────────────────────────────────────────
+const ERA_CONFIG = {
+  prehistoric: { label: '선사시대', color: '#78716C', cssVar: 'var(--era-prehistoric)' },
+  gojoseon:    { label: '고조선·삼국', color: '#16A34A', cssVar: 'var(--era-gojoseon)' },
+  silla:       { label: '통일신라·발해', color: '#9333EA', cssVar: 'var(--era-silla)' },
+  goryeo:      { label: '고려', color: '#DC2626', cssVar: 'var(--era-goryeo)' },
+  joseon:      { label: '조선', color: '#2563EB', cssVar: 'var(--era-joseon)' },
+  modern:      { label: '근현대', color: '#EA580C', cssVar: 'var(--era-modern)' },
+};
+
+const events = [
+  { id:'e001', year:-2333, yearLabel:'기원전 2333년', era:'gojoseon', title:'고조선 건국', summary:'단군왕검이 우리나라 최초의 나라를 세웠습니다.', fallbackExplanation:'단군왕검이 우리나라 최초의 나라인 고조선을 세웠어요. 홍익인간이라는 정신으로 사람들을 이롭게 하려 했습니다. 고조선은 청동기 문화가 발달한 나라였어요.' },
+  { id:'e002', year:-57, yearLabel:'기원전 57년', era:'gojoseon', title:'신라 건국', summary:'박혁거세가 신라를 세웠습니다.', fallbackExplanation:'박혁거세가 알에서 태어나 신라를 세웠다는 신기한 전설이 있어요. 신라는 경주를 중심으로 발전한 나라입니다. 삼국 중 가장 나중에 세워졌지만 결국 통일을 이뤄냈어요.' },
+  { id:'e003', year:-37, yearLabel:'기원전 37년', era:'gojoseon', title:'고구려 건국', summary:'주몽이 고구려를 세웠습니다.', fallbackExplanation:'주몽은 활을 아주 잘 쏘는 영웅으로 고구려를 세웠어요. 고구려는 만주와 한반도 북쪽을 지배한 강한 나라였습니다. 광개토대왕 때 가장 넓은 영토를 가졌어요.' },
+  { id:'e004', year:-18, yearLabel:'기원전 18년', era:'gojoseon', title:'백제 건국', summary:'온조왕이 백제를 세웠습니다.', fallbackExplanation:'온조왕이 한강 근처에 백제를 세웠어요. 백제는 문화가 매우 발달하여 일본에도 문화를 전해주었답니다. 특히 금속공예와 불교 문화가 뛰어났어요.' },
+  { id:'e005', year:372, yearLabel:'372년', era:'gojoseon', title:'불교 전래', summary:'고구려에 불교가 처음 들어왔습니다.', fallbackExplanation:'372년 고구려에 중국에서 불교가 처음 들어왔어요. 불교는 삼국에 퍼져나가면서 절과 탑이 많이 만들어졌답니다. 불교 덕분에 뛰어난 예술 작품도 많이 생겨났어요.' },
+  { id:'e006', year:433, yearLabel:'433년', era:'gojoseon', title:'나제동맹', summary:'신라와 백제가 손을 잡고 고구려에 맞섰습니다.', fallbackExplanation:'신라와 백제가 강한 고구려를 막기 위해 함께 손을 잡았어요. 이것을 나제동맹이라고 해요. 두 나라가 힘을 합쳐서 오랫동안 고구려와 싸웠답니다.' },
+  { id:'e007', year:612, yearLabel:'612년', era:'gojoseon', title:'살수대첩', summary:'을지문덕 장군이 수나라 군대를 살수에서 크게 물리쳤습니다.', fallbackExplanation:'을지문덕 장군이 살수(청천강)에서 수나라의 큰 군대를 물리쳤어요. 30만 명이 넘는 수나라 군인 중 살아 돌아간 사람은 겨우 2천 명 남짓이었대요. 이것이 살수대첩으로 우리나라 역사상 가장 빛나는 승리 중 하나입니다.' },
+  { id:'e008', year:660, yearLabel:'660년', era:'gojoseon', title:'백제 멸망', summary:'나당 연합군의 공격으로 백제가 멸망했습니다.', fallbackExplanation:'신라와 당나라가 힘을 합쳐 백제를 공격했어요. 백제의 계백 장군이 황산벌에서 용감하게 싸웠지만 결국 패배했답니다. 676년의 삼국통일로 이어지는 중요한 사건이에요.' },
+  { id:'e009', year:668, yearLabel:'668년', era:'gojoseon', title:'고구려 멸망', summary:'나당 연합군의 공격으로 고구려가 멸망했습니다.', fallbackExplanation:'오랫동안 강했던 고구려가 신라와 당나라 연합군의 공격으로 멸망했어요. 고구려 왕인 보장왕이 사로잡혔답니다. 이후 신라는 당나라 군대까지 몰아내고 삼국을 통일했어요.' },
+  { id:'e010', year:676, yearLabel:'676년', era:'silla', title:'삼국통일', summary:'신라가 삼국을 하나로 통일했습니다.', fallbackExplanation:'신라가 백제와 고구려를 무너뜨리고 당나라까지 내쫓아 우리 땅을 하나로 통일했어요. 비록 만주 땅을 잃었지만 한반도 안에서 처음으로 하나의 나라가 되었습니다. 이후 통일신라 시대가 열렸어요.' },
+  { id:'e011', year:698, yearLabel:'698년', era:'silla', title:'발해 건국', summary:'대조영이 발해를 세웠습니다.', fallbackExplanation:'고구려가 멸망한 뒤 대조영이 고구려 사람들을 이끌고 발해를 세웠어요. 발해는 만주와 연해주 지역을 다스린 강한 나라였어요. 발해와 통일신라가 함께 있던 시기를 남북국 시대라고 불러요.' },
+  { id:'e012', year:828, yearLabel:'828년', era:'silla', title:'청해진 설치', summary:'장보고가 청해진을 만들어 바다를 지켰습니다.', fallbackExplanation:'장보고는 지금의 완도에 청해진을 세우고 동아시아의 바다를 지배했어요. 해적을 물리치고 신라, 당나라, 일본 사이의 무역을 이끌었답니다. 바다의 왕자라고도 불려요.' },
+  { id:'e013', year:918, yearLabel:'918년', era:'goryeo', title:'고려 건국', summary:'왕건이 고려를 세웠습니다.', fallbackExplanation:'왕건이 후삼국 중 하나인 후고구려를 이어받아 고려를 세웠어요. 고려는 고구려를 계승한다는 뜻을 담고 있답니다. 고려는 불교를 중요하게 여기고 문화를 크게 발전시켰어요.' },
+  { id:'e014', year:936, yearLabel:'936년', era:'goryeo', title:'후삼국 통일', summary:'고려가 후삼국을 통일했습니다.', fallbackExplanation:'왕건이 이끄는 고려가 후백제를 이기고 후삼국을 통일했어요. 신라도 스스로 고려에 항복했답니다. 이로써 우리나라는 다시 하나의 나라가 되었어요.' },
+  { id:'e015', year:958, yearLabel:'958년', era:'goryeo', title:'과거제도 실시', summary:'시험으로 관리를 뽑는 과거제도가 시작되었습니다.', fallbackExplanation:'고려 광종 때 능력 있는 사람을 뽑기 위한 과거 시험이 처음 시작되었어요. 이전에는 집안이 좋아야만 높은 자리에 오를 수 있었지만 이제는 공부를 잘 하면 관리가 될 수 있었답니다. 조선 시대까지 이어진 중요한 제도예요.' },
+  { id:'e016', year:993, yearLabel:'993년', era:'goryeo', title:'서희 담판', summary:'서희가 말로 거란을 물리쳐 영토를 얻었습니다.', fallbackExplanation:'거란이 쳐들어왔을 때 서희는 칼 대신 말로 담판을 지었어요. 거란 장수 소손녕을 설득해 오히려 압록강 동쪽 땅을 돌려받았답니다. 협상으로 전쟁보다 더 큰 성과를 이룬 놀라운 사건이에요.' },
+  { id:'e017', year:1019, yearLabel:'1019년', era:'goryeo', title:'귀주대첩', summary:'강감찬 장군이 귀주에서 거란을 크게 물리쳤습니다.', fallbackExplanation:'강감찬 장군이 귀주(지금의 평안북도)에서 거란의 대군을 물리쳤어요. 거란군 10만 명이 쳐들어왔지만 수만 명만이 살아서 돌아갔대요. 이 승리로 고려는 거란과의 전쟁을 끝낼 수 있었어요.' },
+  { id:'e018', year:1145, yearLabel:'1145년', era:'goryeo', title:'삼국사기 편찬', summary:'김부식이 삼국사기를 썼습니다.', fallbackExplanation:'고려의 역사가 김부식이 삼국사기를 썼어요. 신라, 고구려, 백제의 역사를 기록한 우리나라에서 가장 오래된 역사책이랍니다. 지금도 삼국 시대를 연구하는 데 매우 중요하게 쓰이고 있어요.' },
+  { id:'e019', year:1234, yearLabel:'1234년', era:'goryeo', title:'금속활자 발명', summary:'고려가 세계 최초로 금속활자를 만들었습니다.', fallbackExplanation:'고려는 구텐베르크보다 200년 이상 앞서 세계 최초로 금속활자를 만들었어요. 금속활자 덕분에 책을 훨씬 빠르게 많이 만들 수 있게 되었답니다. 우리 조상의 뛰어난 기술력을 보여주는 자랑스러운 발명이에요.' },
+  { id:'e020', year:1270, yearLabel:'1270년', era:'goryeo', title:'삼별초 항쟁', summary:'삼별초가 몽골에 맞서 끝까지 싸웠습니다.', fallbackExplanation:'몽골에 굴복한 고려 정부와 달리 삼별초는 끝까지 몽골에 맞서 싸웠어요. 진도와 제주도까지 옮겨가며 3년간 저항했답니다. 나라를 지키려는 강한 의지를 보여준 사건이에요.' },
+  { id:'e021', year:1285, yearLabel:'1285년', era:'goryeo', title:'삼국유사 편찬', summary:'일연 스님이 삼국유사를 썼습니다.', fallbackExplanation:'일연 스님이 우리나라의 신화, 전설, 역사를 모은 삼국유사를 썼어요. 단군 신화도 이 책에 기록되어 있답니다. 삼국사기와 함께 삼국 시대를 알 수 있는 중요한 책이에요.' },
+  { id:'e022', year:1377, yearLabel:'1377년', era:'goryeo', title:'직지심체요절', summary:'현존하는 세계 최고 금속활자 인쇄본이 만들어졌습니다.', fallbackExplanation:'청주 흥덕사에서 직지심체요절을 금속활자로 인쇄했어요. 이 책은 지금까지 남아 있는 금속활자 인쇄본 중 세계에서 가장 오래된 것이랍니다. 현재 프랑스 국립도서관에 보관되어 있어요.' },
+  { id:'e023', year:1392, yearLabel:'1392년', era:'joseon', title:'조선 건국', summary:'이성계가 조선을 세웠습니다.', fallbackExplanation:'고려의 장군 이성계가 새로운 나라 조선을 세웠어요. 유교를 나라의 기본 정신으로 삼고 한양(서울)을 수도로 정했답니다. 조선은 약 500년 동안 이어진 긴 역사를 가진 나라예요.' },
+  { id:'e024', year:1443, yearLabel:'1443년', era:'joseon', title:'훈민정음 창제', summary:'세종대왕이 한글을 만들었습니다.', fallbackExplanation:'세종대왕이 백성들이 쉽게 글을 읽고 쓸 수 있도록 훈민정음(한글)을 만들었어요. 28개의 글자만으로 우리말을 모두 표현할 수 있답니다. 한글은 세계에서 가장 과학적인 문자 중 하나로 인정받고 있어요.' },
+  { id:'e025', year:1446, yearLabel:'1446년', era:'joseon', title:'훈민정음 반포', summary:'세종대왕이 한글을 세상에 널리 알렸습니다.', fallbackExplanation:'세종대왕이 만든 훈민정음을 1446년에 공식적으로 발표했어요. 이제 누구나 배울 수 있는 우리만의 글자가 생긴 것이랍니다. 한글 창제는 우리 역사에서 가장 위대한 업적 중 하나로 꼽혀요.' },
+  { id:'e026', year:1592, yearLabel:'1592년', era:'joseon', title:'임진왜란', summary:'일본이 조선을 침략한 전쟁이 시작되었습니다.', fallbackExplanation:'일본 도요토미 히데요시가 이끄는 군대가 조선을 침략했어요. 이순신 장군이 거북선으로 바다에서 크게 활약했답니다. 7년간의 전쟁으로 조선은 큰 피해를 입었지만 결국 일본군을 내쫓았어요.' },
+  { id:'e027', year:1598, yearLabel:'1598년', era:'joseon', title:'임진왜란 종결', summary:'7년 전쟁 끝에 일본군이 물러갔습니다.', fallbackExplanation:'이순신 장군이 노량해전에서 마지막까지 싸우다 전사하면서 임진왜란이 끝났어요. 이순신 장군은 죽는 순간에도 자신의 죽음을 알리지 말라고 했답니다. 7년의 전쟁이 드디어 끝나고 조선은 나라를 되찾았어요.' },
+  { id:'e028', year:1636, yearLabel:'1636년', era:'joseon', title:'병자호란', summary:'청나라가 조선을 침략했습니다.', fallbackExplanation:'중국에서 강해진 청나라가 조선을 침략했어요. 인조 임금이 남한산성으로 피신했지만 결국 청에 항복했답니다. 이 사건으로 많은 조선 사람들이 청나라에 포로로 잡혀가기도 했어요.' },
+  { id:'e029', year:1776, yearLabel:'1776년', era:'joseon', title:'규장각 설치', summary:'정조가 인재를 키우기 위해 규장각을 만들었습니다.', fallbackExplanation:'정조 임금이 책을 모으고 인재를 키우기 위해 규장각을 세웠어요. 규장각에는 뛰어난 학자들이 모여 새로운 학문과 정책을 연구했답니다. 조선의 르네상스라 불리는 정조 시대의 중요한 업적이에요.' },
+  { id:'e030', year:1860, yearLabel:'1860년', era:'modern', title:'동학 창시', summary:'최제우가 동학을 만들었습니다.', fallbackExplanation:'최제우가 모든 사람은 평등하다는 생각을 담아 동학을 만들었어요. 동학은 외국의 침략에 맞서 우리 것을 지키자는 뜻도 담고 있었답니다. 이후 동학농민운동의 정신적 바탕이 되었어요.' },
+  { id:'e031', year:1876, yearLabel:'1876년', era:'modern', title:'강화도 조약', summary:'일본의 압력으로 불평등한 조약을 맺었습니다.', fallbackExplanation:'일본의 강압으로 조선이 강화도에서 불평등한 조약을 맺었어요. 이로써 조선은 항구를 열어 외국과 무역하게 되었답니다. 하지만 조선에게 불리한 조건이 많아 나라가 어려워지는 계기가 되었어요.' },
+  { id:'e032', year:1894, yearLabel:'1894년', era:'modern', title:'동학농민운동', summary:'농민들이 평등한 세상을 위해 일어섰습니다.', fallbackExplanation:'전봉준이 이끄는 동학 농민들이 부당한 정치와 외세에 맞서 일어났어요. "사람이 곧 하늘"이라는 평등 정신을 외쳤답니다. 비록 실패했지만 우리 역사에서 중요한 민중 운동이에요.' },
+  { id:'e033', year:1897, yearLabel:'1897년', era:'modern', title:'대한제국 선포', summary:'고종이 대한제국을 선포하고 황제가 되었습니다.', fallbackExplanation:'고종이 나라 이름을 조선에서 대한제국으로 바꾸고 스스로 황제가 되었어요. 이는 다른 나라와 동등한 자주 국가임을 선언한 것이랍니다. 그러나 일본의 압박으로 오래 유지되지 못했어요.' },
+  { id:'e034', year:1905, yearLabel:'1905년', era:'modern', title:'을사늑약', summary:'일본이 강제로 외교권을 빼앗아 갔습니다.', fallbackExplanation:'일본이 강제로 조선의 외교권을 빼앗는 을사늑약을 맺었어요. 이제 조선은 스스로 다른 나라와 교류할 수 없게 되었답니다. 많은 선비들이 이에 항의하여 목숨을 끊기도 했어요.' },
+  { id:'e035', year:1910, yearLabel:'1910년', era:'modern', title:'국권 피탈', summary:'일본이 조선을 강제로 합병했습니다.', fallbackExplanation:'일본이 강제로 우리나라를 빼앗아 35년간의 일제 강점기가 시작되었어요. 많은 독립운동가들이 빼앗긴 나라를 되찾기 위해 싸웠답니다. 이 시기의 아픈 역사를 기억하는 것이 중요해요.' },
+  { id:'e036', year:1919, yearLabel:'1919년 3월', era:'modern', title:'3·1 운동', summary:'온 국민이 독립을 외치며 일어섰습니다.', fallbackExplanation:'1919년 3월 1일 온 나라 사람들이 함께 일어나 "대한 독립 만세"를 외쳤어요. 학생, 어른, 스님, 교사 등 모든 계층이 참여한 평화적인 독립운동이었답니다. 우리 역사상 가장 크고 중요한 독립운동이에요.' },
+  { id:'e037', year:1919, yearLabel:'1919년 4월', era:'modern', title:'임시정부 수립', summary:'중국 상하이에 대한민국 임시정부가 세워졌습니다.', fallbackExplanation:'3·1 운동 뒤 독립운동가들이 중국 상하이에 임시정부를 세웠어요. 김구, 이승만 등 많은 분들이 해외에서도 독립운동을 이어갔답니다. 대한민국 정부의 뿌리가 되는 중요한 역사예요.' },
+  { id:'e038', year:1945, yearLabel:'1945년', era:'modern', title:'광복', summary:'마침내 일본의 지배에서 벗어나 독립을 되찾았습니다.', fallbackExplanation:'35년간의 일제 강점기가 끝나고 마침내 우리나라가 독립을 되찾았어요. 1945년 8월 15일을 광복절이라고 부르며 지금도 기념한답니다. 수많은 독립운동가들의 희생 덕분에 얻어낸 소중한 자유예요.' },
+  { id:'e039', year:1948, yearLabel:'1948년', era:'modern', title:'대한민국 정부 수립', summary:'대한민국이 공식 출범했습니다.', fallbackExplanation:'1948년 8월 15일 대한민국 정부가 공식으로 세워졌어요. 이승만이 초대 대통령이 되었답니다. 이날부터 지금의 대한민국 역사가 시작된 것이에요.' },
+  { id:'e040', year:1950, yearLabel:'1950년', era:'modern', title:'6·25 전쟁', summary:'남과 북이 싸우는 전쟁이 시작되었습니다.', fallbackExplanation:'1950년 6월 25일 북한이 남한을 침략하면서 전쟁이 시작되었어요. 미국을 비롯한 많은 나라가 도움을 주러 왔답니다. 이 전쟁으로 많은 사람이 다치거나 가족을 잃는 슬픔을 겪었어요.' },
+  { id:'e041', year:1953, yearLabel:'1953년', era:'modern', title:'6·25 전쟁 휴전', summary:'전쟁이 잠시 멈추는 휴전이 이루어졌습니다.', fallbackExplanation:'3년이 넘는 전쟁 끝에 1953년 7월 27일 휴전 협정이 맺어졌어요. 전쟁이 완전히 끝난 것이 아니라 잠깐 멈춘 것이랍니다. 지금도 남북한은 분단되어 있으며 통일을 이루는 것이 중요한 과제예요.' },
+  { id:'e042', year:1988, yearLabel:'1988년', era:'modern', title:'서울 올림픽', summary:'서울에서 세계인의 축제 올림픽이 열렸습니다.', fallbackExplanation:'1988년 서울에서 제24회 올림픽이 열렸어요. 160개국이 넘는 나라가 참가한 큰 축제였답니다. 이 올림픽을 계기로 대한민국은 경제적으로도 크게 성장했어요.' },
+  { id:'e043', year:2002, yearLabel:'2002년', era:'modern', title:'한일 월드컵', summary:'한국과 일본이 함께 월드컵을 개최했습니다.', fallbackExplanation:'2002년 한국과 일본이 함께 FIFA 월드컵을 열었어요. 한국 대표팀이 4강까지 오르는 놀라운 성과를 거뒀답니다. 온 국민이 광장에서 붉은 옷을 입고 함께 응원하던 모습이 인상적이었어요.' },
+];
+
+// ── State ────────────────────────────────────────────────────────────────────
+let currentEra = 'all';
+let currentSearch = '';
+let currentEventId = null;
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function getEraColor(eraKey) {
+  return ERA_CONFIG[eraKey]?.color || '#6B7280';
+}
+
+function formatYear(year, yearLabel) {
+  return yearLabel || (year < 0 ? `기원전 ${Math.abs(year)}년` : `${year}년`);
+}
+
+function renderTimeline() {
+  const container = document.getElementById('timeline');
+  const noResults = document.getElementById('no-results');
+
+  // Keep the track line
+  container.innerHTML = '<div class="timeline-track"></div>';
+
+  const filtered = events.filter(ev => {
+    const eraMatch = currentEra === 'all' || ev.era === currentEra;
+    const q = currentSearch.trim().toLowerCase();
+    const searchMatch = !q || ev.title.includes(q) || ev.summary.includes(q) || ev.yearLabel.includes(q);
+    return eraMatch && searchMatch;
+  });
+
+  if (filtered.length === 0) {
+    noResults.style.display = 'block';
+    container.style.display = 'none';
+    return;
+  }
+
+  noResults.style.display = 'none';
+  container.style.display = 'flex';
+
+  filtered.forEach(ev => {
+    const color = getEraColor(ev.era);
+    const eraLabel = ERA_CONFIG[ev.era]?.label || '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'event-wrap';
+
+    const dot = document.createElement('div');
+    dot.className = 'event-dot';
+    dot.style.color = color;
+    dot.style.backgroundColor = color;
+
+    const card = document.createElement('div');
+    card.className = 'event-card';
+    card.setAttribute('data-testid', `event-card-${ev.id}`);
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `${ev.yearLabel} ${ev.title}`);
+    card.innerHTML = `
+      <span class="era-badge" style="background:${color}">${eraLabel}</span>
+      <div class="event-year">${ev.yearLabel}</div>
+      <div class="event-title">${ev.title}</div>
+      <div class="event-summary">${ev.summary}</div>
+    `;
+    card.addEventListener('click', () => openModal(ev.id));
+    card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(ev.id); } });
+
+    wrap.appendChild(dot);
+    wrap.appendChild(card);
+    container.appendChild(wrap);
+  });
+}
+
+// ── Filter ───────────────────────────────────────────────────────────────────
+function filterByEra(era) {
+  currentEra = era;
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.era === era);
+  });
+  renderTimeline();
+}
+
+// ── Search ───────────────────────────────────────────────────────────────────
+function searchEvents(q) {
+  currentSearch = q;
+  renderTimeline();
+}
+
+let searchTimer = null;
+document.getElementById('search-input').addEventListener('input', e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => searchEvents(e.target.value), 200);
+});
+
+// ── Modal ────────────────────────────────────────────────────────────────────
+function openModal(eventId) {
+  const ev = events.find(e => e.id === eventId);
+  if (!ev) return;
+  currentEventId = eventId;
+
+  const color = getEraColor(ev.era);
+  const eraLabel = ERA_CONFIG[ev.era]?.label || '';
+
+  document.getElementById('modal-era-badge').textContent = eraLabel;
+  document.getElementById('modal-era-badge').style.background = color;
+  document.getElementById('modal-year').textContent = ev.yearLabel;
+  document.getElementById('modal-title-text').textContent = ev.title;
+  document.getElementById('modal-desc').textContent = ev.summary;
+
+  // Reset AI area
+  const aiResult = document.getElementById('ai-result');
+  aiResult.textContent = '';
+  aiResult.classList.remove('show');
+  document.getElementById('ai-loading').style.display = 'none';
+  const aiBtn = document.getElementById('ai-btn');
+  aiBtn.disabled = false;
+
+  document.getElementById('event-modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('event-modal').classList.remove('open');
+  document.body.style.overflow = '';
+  currentEventId = null;
+}
+
+document.getElementById('event-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('event-modal')) closeModal();
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeModal();
+    closeApiKeyModal();
+  }
+});
+
+// ── AI Explain ───────────────────────────────────────────────────────────────
+async function askAI() {
+  const ev = events.find(e => e.id === currentEventId);
+  if (!ev) return;
+
+  const apiKey = localStorage.getItem('gemini_api_key') || '';
+  const aiBtn = document.getElementById('ai-btn');
+  const aiLoading = document.getElementById('ai-loading');
+  const aiResult = document.getElementById('ai-result');
+
+  aiBtn.disabled = true;
+  aiLoading.style.display = 'flex';
+  aiResult.classList.remove('show');
+
+  if (!apiKey) {
+    await new Promise(r => setTimeout(r, 300));
+    aiLoading.style.display = 'none';
+    aiResult.textContent = ev.fallbackExplanation;
+    aiResult.classList.add('show');
+    aiBtn.disabled = false;
+    return;
+  }
+
+  try {
+    const prompt = `초등학교 3~6학년 학생에게 "${ev.title}(${ev.yearLabel})"을 쉽게 설명해 주세요. 2~3문장으로 간단하고 재미있게 한국어로 설명해 주세요. JSON 형식으로 {"explanation": "설명 내용"} 으로 답변해 주세요.`;
+
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      }
+    );
+
+    if (!resp.ok) throw new Error('API error');
+    const data = await resp.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    let explanation = '';
+    try {
+      explanation = JSON.parse(text)?.explanation || '';
+    } catch {
+      explanation = text;
+    }
+
+    aiLoading.style.display = 'none';
+    aiResult.textContent = explanation || ev.fallbackExplanation;
+    aiResult.classList.add('show');
+  } catch {
+    aiLoading.style.display = 'none';
+    aiResult.textContent = ev.fallbackExplanation;
+    aiResult.classList.add('show');
+  }
+
+  aiBtn.disabled = false;
+}
+
+// ── API Key Modal ─────────────────────────────────────────────────────────────
+function openApiKeyModal() {
+  const saved = localStorage.getItem('gemini_api_key') || '';
+  document.getElementById('api-key-input').value = saved ? '••••••••••••••••' : '';
+  const status = document.getElementById('apikey-status');
+  status.style.display = saved ? 'block' : 'none';
+  document.getElementById('api-key-modal').classList.add('open');
+}
+
+function closeApiKeyModal() {
+  document.getElementById('api-key-modal').classList.remove('open');
+}
+
+function saveApiKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (val && !val.includes('•')) {
+    localStorage.setItem('gemini_api_key', val);
+    document.getElementById('apikey-status').style.display = 'block';
+    closeApiKeyModal();
+  }
+}
+
+function deleteApiKey() {
+  localStorage.removeItem('gemini_api_key');
+  document.getElementById('api-key-input').value = '';
+  document.getElementById('apikey-status').style.display = 'none';
+}
+
+document.getElementById('api-key-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('api-key-modal')) closeApiKeyModal();
+});
+
+// ── Expose global API for tests ───────────────────────────────────────────────
+window.historyApp = {
+  events,
+  get currentEra() { return currentEra; },
+  get currentSearch() { return currentSearch; },
+  openModal,
+  closeModal,
+  filterByEra,
+  searchEvents,
+  openApiKeyModal,
+  closeApiKeyModal,
+  saveApiKey,
+  deleteApiKey,
+};
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+renderTimeline();
+</script>
+</body>
+</html>
